@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Perdus Trouvés</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -22,6 +23,485 @@
 
     * { box-sizing: border-box; }
 
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: #f3c6c6;
+      background: #fff8f8;
+      font-size: 0.85rem;
+      padding: 6px 10px;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 24px auto;
+      padding: 0 20px 60px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .posts {
+      display: grid;
+      gap: 14px;
+    }
+
+    .post-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+
+    .badge-lost {
+      background: var(--tag-lost);
+      color: var(--tag-lost-text);
+    }
+
+    .badge-found {
+      background: var(--tag-found);
+      color: var(--tag-found-text);
+    }
+
+    .post-title {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .post-photo {
+      max-width: 100%;
+      max-height: 320px;
+      border-radius: 8px;
+      object-fit: cover;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .status-banner {
+      background: #eef4ff;
+      border: 1px solid #c8dafc;
+      color: #163a8a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+    }
+
+    .hidden { display: none; }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1>Perdus Trouvés</h1>
+        <p class="subtitle">Signalez un objet ou un animal perdu ou trouvé</p>
+      </div>
+      <button id="toggleFormBtn" class="btn btn-primary" type="button">+ Publier une annonce</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="statusBanner" class="status-banner">Connexion à la base de données en cours...</div>
+
+    <section id="formCard" class="card hidden">
+      <h2 style="margin-top:0; font-size:1.1rem;">Nouvelle annonce</h2>
+      <form id="postForm">
+        <div class="form-grid">
+          <div>
+            <label for="type">Type d'annonce</label>
+            <select id="type" required>
+              <option value="perdu">Objet / animal perdu</option>
+              <option value="trouve">Objet / animal trouvé</option>
+            </select>
+          </div>
+          <div>
+            <label for="title">Titre</label>
+            <input id="title" type="text" placeholder="Ex. : Clés avec porte-clés bleu" required />
+          </div>
+          <div>
+            <label for="location">Lieu / Ville</label>
+            <input id="location" type="text" placeholder="Ex. : Centre-ville, parc..." required />
+          </div>
+          <div>
+            <label for="contact">Contact (facultatif)</label>
+            <input id="contact" type="text" placeholder="Ex. : Message via l'annonce ou téléphone" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label for="description">Description</label>
+          <textarea id="description" placeholder="Précisez la date, l'heure, des détails utiles..." required></textarea>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label for="photo">Photo (facultatif)</label>
+          <input id="photo" type="file" accept="image/*" />
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button id="cancelBtn" class="btn" type="button">Annuler</button>
+          <button id="submitBtn" class="btn btn-primary" type="submit">Publier</button>
+        </div>
+      </form>
+    </section>
+
+    <div class="filters">
+      <input id="searchInput" type="search" placeholder="Rechercher un mot-clé, un lieu..." style="flex:1; min-width:200px;" />
+      <select id="filterType" style="width:auto; min-width:170px;">
+        <option value="all">Toutes les annonces</option>
+        <option value="perdu">Perdus uniquement</option>
+        <option value="trouve">Trouvés uniquement</option>
+      </select>
+    </div>
+
+    <div id="postsList" class="posts"></div>
+  </main>
+
+  <footer>
+    Perdus Trouvés — Synchronisation avec Supabase et sauvegarde locale de secours.
+  </footer>
+
+  <script>
+    const SUPABASE_URL = "https://hggfypfbwfhkwhdjbvsq.supabase.co";
+    const SUPABASE_KEY = "COLLEZ_VOTRE_PUBLISHABLE_KEY_ICI";
+    const STORAGE_KEY = "perdus_trouves_posts_v1";
+
+    const hasSupabaseConfig =
+      SUPABASE_URL.startsWith("https://") &&
+      SUPABASE_KEY &&
+      SUPABASE_KEY !== "COLLEZ_VOTRE_PUBLISHABLE_KEY_ICI" &&
+      window.supabase;
+
+    const sbClient = hasSupabaseConfig
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    const formCard = document.getElementById("formCard");
+    const toggleFormBtn = document.getElementById("toggleFormBtn");
+    const cancelBtn = document.getElementById("cancelBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const postForm = document.getElementById("postForm");
+    const postsList = document.getElementById("postsList");
+    const searchInput = document.getElementById("searchInput");
+    const filterType = document.getElementById("filterType");
+    const statusBanner = document.getElementById("statusBanner");
+
+    let posts = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    function saveLocalPosts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(posts));
+    }
+
+    function setStatus(message) {
+      statusBanner.textContent = message;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+
+    function normalizePost(row) {
+      return {
+        id: String(row.id),
+        type: row.type,
+        title: row.title,
+        location: row.location,
+        contact: row.contact || "",
+        description: row.description,
+        photo: row.photo || "",
+        createdAt: row.created_at || row.createdAt || new Date().toISOString()
+      };
+    }
+
+    async function loadPosts() {
+      if (!sbClient) {
+        setStatus("Mode local uniquement : ajoutez votre Publishable key Supabase dans index.html pour partager les annonces.");
+        renderPosts();
+        return;
+      }
+
+      const { data, error } = await sbClient
+        .from("posts")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        setStatus("Base Supabase inaccessible pour le moment : affichage de la copie locale.");
+        renderPosts();
+        return;
+      }
+
+      posts = (data || []).map(normalizePost);
+      saveLocalPosts();
+      setStatus("Connecté à Supabase : les annonces sont synchronisées en ligne.");
+      renderPosts();
+    }
+
+    function renderPosts() {
+      const q = searchInput.value.trim().toLowerCase();
+      const typeFilter = filterType.value;
+
+      const filtered = posts.filter((p) => {
+        const matchesType = typeFilter === "all" || p.type === typeFilter;
+        const text = `${p.title} ${p.location} ${p.description} ${p.contact}`.toLowerCase();
+        const matchesQuery = !q || text.includes(q);
+        return matchesType && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        postsList.innerHTML = `
+          <div class="card" style="text-align:center; color:var(--muted);">
+            Aucune annonce à afficher pour le moment. Cliquez sur <strong>+ Publier une annonce</strong> pour commencer.
+          </div>
+        `;
+        return;
+      }
+
+      postsList.innerHTML = filtered
+        .map((p) => {
+          const isLost = p.type === "perdu";
+          const badgeClass = isLost ? "badge-lost" : "badge-found";
+          const badgeLabel = isLost ? "PERDU" : "TROUVÉ";
+          const dateLabel = new Date(p.createdAt).toLocaleString("fr-FR", {
+            dateStyle: "medium",
+            timeStyle: "short"
+          });
+
+          return `
+            <article class="card">
+              <div class="post-header">
+                <div>
+                  <span class="badge ${badgeClass}">${badgeLabel}</span>
+                  <h3 class="post-title" style="display:inline;">${escapeHtml(p.title)}</h3>
+                </div>
+                <button class="btn btn-danger" type="button" onclick="deletePost('${escapeHtml(p.id)}')">Masquer</button>
+              </div>
+              <div class="meta">
+                Lieu : <strong>${escapeHtml(p.location)}</strong> · Publié le ${escapeHtml(dateLabel)}
+                ${p.contact ? ` · Contact : <strong>${escapeHtml(p.contact)}</strong>` : ""}
+              </div>
+              <p style="margin:0;">${escapeHtml(p.description)}</p>
+              ${p.photo ? `<img class="post-photo" src="${p.photo}" alt="Photo de l'annonce" />` : ""}
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    window.deletePost = async function (id) {
+      posts = posts.filter((p) => p.id !== id);
+      saveLocalPosts();
+      renderPosts();
+
+      if (sbClient) {
+        const { error } = await sbClient.from("posts").delete().eq("id", id);
+        if (error) {
+          setStatus("Annonce masquée localement, mais erreur lors de la suppression sur Supabase.");
+        }
+      }
+    };
+
+    toggleFormBtn.addEventListener("click", () => {
+      formCard.classList.toggle("hidden");
+    });
+
+    cancelBtn.addEventListener("click", () => {
+      postForm.reset();
+      formCard.classList.add("hidden");
+    });
+
+    function readPhotoAsDataUrl(file) {
+      return new Promise((resolve) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+    }
+
+    postForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+
+      try {
+        const photoFile = document.getElementById("photo").files[0];
+        const photoData = await readPhotoAsDataUrl(photoFile);
+        const nowIso = new Date().toISOString();
+
+        const newPost = {
+          id: String(Date.now()),
+          type: document.getElementById("type").value,
+          title: document.getElementById("title").value.trim(),
+          location: document.getElementById("location").value.trim(),
+          contact: document.getElementById("contact").value.trim(),
+          description: document.getElementById("description").value.trim(),
+          photo: photoData,
+          createdAt: nowIso
+        };
+
+        if (sbClient) {
+          const { error } = await sbClient.from("posts").insert([{
+            id: newPost.id,
+            type: newPost.type,
+            title: newPost.title,
+            location: newPost.location,
+            contact: newPost.contact,
+            description: newPost.description,
+            photo: newPost.photo,
+            created_at: newPost.createdAt
+          }]);
+
+          if (error) {
+            setStatus("Erreur Supabase lors de l'envoi : " + error.message);
+            return;
+          }
+        }
+
+        posts.unshift(newPost);
+        saveLocalPosts();
+        postForm.reset();
+        formCard.classList.add("hidden");
+        setStatus("Annonce publiée et synchronisée avec Supabase.");
+        renderPosts();
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    searchInput.addEventListener("input", renderPosts);
+    filterType.addEventListener("change", renderPosts);
+
+    loadPosts();
+  </script>
+</body>
+</html>
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -273,7 +753,7 @@
   </footer>
 
   <script>
-    const STORAGE_KEY = "perdus_trouves_posts_v1";
+    const STORAGE_KEY = "sb_publishable_yDVEyZsrOrC3vYJ73aSQCw_gk7dgDhd";
 
     const formCard = document.getElementById("formCard");
     const toggleFormBtn = document.getElementById("toggleFormBtn");
